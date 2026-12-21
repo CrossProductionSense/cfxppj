@@ -1,0 +1,58 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python:
+        patterns: ["*"]
+    ignore:
+      # These are pinned transitively and must stay in lock-step with their parent
+      # packages (pydantic-core==x is pinned by pydantic, marshmallow<4 by
+      # dataclasses-json, websockets<17 by langgraph-sdk, ...). Update them by
+      # re-freezing the lock (`pip install -U <pkg> && pip freeze`), not via a PR.
+      - dependency-name: "marshmallow"
+      - dependency-name: "websockets"
+      - dependency-name: "pydantic-core"
+      - dependency-name: "uuid-utils"
+      - dependency-name: "llama-cloud"
+      # aiohttp requires `multidict<7.0`; bumping multidict on its own makes
+      # `pip install -r requirements.txt` fail with ResolutionImpossible, which is
+      # what broke this group's first PR. Re-enable once aiohttp allows 7.x.
+      - dependency-name: "multidict"
+      # Streamlit 1.65 declares `pyarrow!=25.0.0,<26`, so any 26.x bump is
+      # uninstallable. Dependabot proposed one three times and each PR had to be
+      # repaired by hand, so the ceiling is recorded here instead. Re-enable when
+      # Streamlit accepts pyarrow 26.
+      - dependency-name: "pyarrow"
+        versions: [">=26"]
+      # `langchain-anthropic 1.7.6` (the latest) requires `anthropic<2.0.0`, so a major bump
+      # is uninstallable. Dependabot proposed 2.0.0 in the python group; re-enable when
+      # langchain-anthropic accepts it.
+      - dependency-name: "anthropic"
+        versions: [">=2"]
+
+  # Workflow actions are pinned to commit SHAs (with the release tag in a trailing
+  # comment), so CodeQL's `actions/unpinned-tag` check stays quiet. Dependabot
+  # understands that layout and bumps both the SHA and the comment.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Keeps the `rev:` pins in .pre-commit-config.yaml (pre-commit-hooks, ruff-pre-commit).
+  # A `ruff-pre-commit` bump cannot be merged on its own: the ruff version is pinned in
+  # three places (.pre-commit-config.yaml, pyproject.toml [dev] and the CI lint job) and
+  # tests/test_tooling_pins.py fails until all three agree.
+  - package-ecosystem: pre-commit
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      pre-commit:
+        patterns: ["*"]
